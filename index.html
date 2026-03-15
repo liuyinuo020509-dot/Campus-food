@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="大学城美食地图：按校区发现附近高性价比餐厅，支持登录、评论与地图定位。" />
+    <title>大学城美食地图 Campus Food Map</title>
+
+    <!-- Google Fonts (Hand-drawn) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Leaflet 地图样式 -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+
+    <link rel="stylesheet" href="./styles.css" />
+
+    <!-- Leaflet 地图脚本 -->
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="brand-sticker" aria-hidden="true">🍜</div>
+          <div>
+            <h1 class="site-title">大学城美食地图</h1>
+            <p class="site-subtitle">Campus Food Map · 让“吃什么”变简单</p>
+          </div>
+        </div>
+
+        <nav class="header-actions" aria-label="快速操作">
+          <button class="btn btn-ghost" id="btnRandom" type="button" title="帮你随机选一家">
+            随机吃哪家 →
+          </button>
+          <a class="btn btn-primary" href="#list" title="跳到餐厅列表">去挑餐厅</a>
+        </nav> 
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Controls -->
+      <section class="panel" aria-labelledby="controlsTitle">
+        <div class="panel-head">
+          <h2 id="controlsTitle" class="section-title">先选校区，再筛一筛</h2>
+          <p class="section-hint">支持：搜索、菜系筛选、价格筛选、按评分排序</p>
+        </div>
+
+        <div class="controls">
+          <div class="control">
+            <label class="control-label" for="campusSelect">校区</label>
+            <select id="campusSelect" class="control-input" aria-label="选择校区"></select>
+          </div>
+
+          <div class="control control-grow">
+            <label class="control-label" for="searchInput">搜索</label>
+            <div class="search-wrap">
+              <input
+                id="searchInput"
+                class="control-input"
+                type="search"
+                placeholder="搜餐厅名 / 菜系 / 推荐菜 / 地址…"
+                autocomplete="off"
+              />
+              <button id="btnClear" class="btn btn-ghost btn-small" type="button">清除</button>
+            </div>
+          </div>
+
+          <div class="control">
+            <label class="control-label" for="cuisineSelect">菜系</label>
+            <select id="cuisineSelect" class="control-input" aria-label="按菜系筛选"></select>
+          </div>
+
+          <div class="control">
+            <label class="control-label" for="priceSelect">人均</label>
+            <select id="priceSelect" class="control-input" aria-label="按人均价格筛选">
+              <option value="all">全部</option>
+              <option value="0-20">¥0–20</option>
+              <option value="20-40">¥20–40</option>
+              <option value="40-70">¥40–70</option>
+              <option value="70-9999">¥70+</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label class="control-label" for="sortSelect">排序</label>
+            <select id="sortSelect" class="control-input" aria-label="排序">
+              <option value="rating-desc">评分：高 → 低</option>
+              <option value="distance-asc">距离：近 → 远</option>
+              <option value="price-asc">人均：低 → 高</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="status-row" aria-live="polite">
+          <div class="pill" id="activeCampusPill">当前校区：-</div>
+          <div class="pill pill-blue" id="resultCountPill">共 0 家</div>
+          <div class="doodle-arrow" aria-hidden="true">
+            <span>←</span>
+            <span class="dash">- - - -</span>
+            <span>往下滑看推荐</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Auth -->
+      <section class="panel" aria-labelledby="authTitle">
+        <div class="panel-head">
+          <h2 id="authTitle" class="section-title">我的账户</h2>
+          <p class="section-hint">
+            注册 / 登录后可以发表自己的学生评价。
+          </p>
+        </div>
+
+        <div class="auth" aria-label="登录和注册">
+          <div class="auth-tabs" role="tablist">
+            <button
+              type="button"
+              class="auth-tab-btn auth-tab-btn--active"
+              data-auth-tab="login"
+              role="tab"
+              aria-selected="true"
+            >
+              登录
+            </button>
+            <button
+              type="button"
+              class="auth-tab-btn"
+              data-auth-tab="register"
+              role="tab"
+              aria-selected="false"
+            >
+              注册
+            </button>
+          </div>
+
+          <form id="loginForm" class="auth-form" autocomplete="off">
+            <div class="control">
+              <label class="control-label" for="loginEmail">邮箱</label>
+              <input id="loginEmail" name="email" class="control-input" type="email" required />
+            </div>
+            <div class="control">
+              <label class="control-label" for="loginPassword">密码</label>
+              <input
+                id="loginPassword"
+                name="password"
+                class="control-input"
+                type="password"
+                minlength="4"
+                required
+              />
+            </div>
+            <div class="auth-actions">
+              <button type="submit" class="btn btn-primary btn-small">登录</button>
+              <button type="button" class="btn btn-ghost btn-small" id="btnLogout">退出登录</button>
+              <span class="auth-current" id="currentUserLabel">未登录</span>
+            </div>
+          </form>
+
+          <form id="registerForm" class="auth-form auth-form--hidden" autocomplete="off">
+            <div class="control">
+              <label class="control-label" for="regNickname">昵称</label>
+              <input id="regNickname" name="nickname" class="control-input" required />
+            </div>
+            <div class="control">
+              <label class="control-label" for="regEmail">邮箱</label>
+              <input id="regEmail" name="email" class="control-input" type="email" required />
+            </div>
+            <div class="control">
+              <label class="control-label" for="regPassword">密码</label>
+              <input
+                id="regPassword"
+                name="password"
+                class="control-input"
+                type="password"
+                minlength="4"
+                required
+              />
+            </div>
+            <div class="auth-actions">
+              <button type="submit" class="btn btn-primary btn-small">注册并登录</button>
+              <span class="auth-current" id="registerHint">密码仅用于本地演示，请勿使用真实密码</span>
+            </div>
+          </form>
+
+          <p class="auth-status" id="authStatus" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- Map + Recommendations -->
+      <section class="grid-2">
+        <section class="panel" aria-labelledby="mapTitle">
+          <div class="panel-head">
+            <h2 id="mapTitle" class="section-title">大学城美食地图</h2>
+            <p class="section-hint">接入在线地图 API，按校区显示附近餐厅位置。</p>
+          </div>
+
+          <div class="map" aria-label="校区与附近餐厅的地图">
+            <div class="map-canvas">
+              <div class="map-legend">
+                <div class="legend-item">
+                  <span class="dot dot-red" aria-hidden="true"></span>
+                  <span>校区</span>
+                </div>
+                <div class="legend-item">
+                  <span class="dot dot-blue" aria-hidden="true"></span>
+                  <span>餐厅</span>
+                </div>
+              </div>
+
+              <div class="map-node campus-node" id="mapCampusNode" style="left: 12%; top: 30%">
+                <div class="node-label">校区</div>
+              </div>
+
+              <div id="mapRoot" class="map-root" role="presentation"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="recTitle">
+          <div class="panel-head">
+            <h2 id="recTitle" class="section-title">今日推荐</h2>
+            <p class="section-hint">按“校区 + 评分 + 学生口碑”生成</p>
+          </div>
+
+          <div class="recommend-wrap" id="recommendWrap">
+            <!-- dynamic -->
+          </div>
+
+          <div class="postit" aria-label="小贴士">
+            <div class="postit-title">小贴士</div>
+            <p class="postit-text">
+              预算紧？优先选 <strong>人均 ≤ 25</strong> 且评分 ≥ <strong>4.5</strong> 的店。想要稳妥，就看“推荐菜”和“学生评价”。
+            </p>
+          </div>
+        </section>
+      </section>
+
+      <!-- Restaurant list -->
+      <section id="list" class="panel" aria-labelledby="listTitle">
+        <div class="panel-head">
+          <h2 id="listTitle" class="section-title">餐厅浏览</h2>
+          <p class="section-hint">卡片式列表 · 点击卡片查看详情</p>
+        </div>
+
+        <section class="cards-grid" id="cardsGrid" aria-label="餐厅列表">
+          <!-- dynamic -->
+        </section>
+
+        <div class="empty" id="emptyState" hidden>
+          <p class="empty-title">没有匹配的餐厅</p>
+          <p class="empty-desc">试试换个校区 / 菜系，或清除筛选条件。</p>
+          <button class="btn btn-primary" id="btnReset" type="button">一键重置</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-left">
+          <div class="footer-brand">Campus Food Map</div>
+          <div class="footer-note">Campus Food Map · Campus Life, Campus Food.</div>
+        </div>
+        <div class="footer-right">
+          <a class="footer-link" href="#controlsTitle">回到顶部 ↑</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Detail Modal -->
+    <div class="modal" id="detailModal" aria-hidden="true">
+      <div class="modal-backdrop" data-close="true"></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <button class="modal-close btn btn-ghost btn-small" type="button" data-close="true" aria-label="关闭详情">
+          关闭 ✕
+        </button>
+        <div class="modal-body" id="modalBody">
+          <!-- dynamic -->
+        </div>
+      </div>
+    </div>
+
+    <script src="./main.js"></script>
+  </body>
+</html>
